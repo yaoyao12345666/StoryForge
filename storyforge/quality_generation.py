@@ -15,6 +15,19 @@ SENTENCE_ENDINGS = frozenset(".!?")
 CLOSING_QUOTES = frozenset("\"'")
 
 
+def quality_model_is_ready(model_path: str | Path | None = None) -> bool:
+    """Return whether the local model has configuration, weights, and tokenizer files."""
+
+    path = Path(model_path) if model_path is not None else QUALITY_MODEL_PATH
+    has_weights = any(
+        (path / name).is_file() for name in ("model.safetensors", "pytorch_model.bin")
+    )
+    has_tokenizer = (path / "tokenizer.json").is_file() or (
+        (path / "vocab.json").is_file() and (path / "merges.txt").is_file()
+    )
+    return (path / "config.json").is_file() and has_weights and has_tokenizer
+
+
 def trim_to_complete_sentence(text: str, prompt: str, target_chars: int) -> str:
     """Finish at the first sentence boundary after the requested target."""
 
@@ -38,9 +51,10 @@ def trim_to_complete_sentence(text: str, prompt: str, target_chars: int) -> str:
 def load_quality_components(device_name: str) -> tuple[Any, Any, torch.device]:
     """Load and cache the official TinyStories model on one device."""
 
-    if not QUALITY_MODEL_PATH.is_dir():
+    if not quality_model_is_ready():
         raise FileNotFoundError(
-            f"High-quality model directory does not exist: {QUALITY_MODEL_PATH}"
+            "The high-quality model is incomplete. Run "
+            f"`python scripts/download_resources.py model` from {PROJECT_ROOT}."
         )
     device = torch.device(device_name)
     dtype = torch.bfloat16 if device.type == "cuda" else torch.float32

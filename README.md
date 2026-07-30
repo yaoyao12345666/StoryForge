@@ -58,6 +58,13 @@ python -m venv .venv
 Open `http://127.0.0.1:7862` to use the Chinese StoryForge workspace. The
 resource downloader stores public model files locally; downloaded weights,
 datasets, checkpoints, and run artifacts are intentionally excluded from Git.
+For the exact course-delivery environment, install the verified direct versions
+from `requirements-lock.txt` before installing the editable package:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
+.\.venv\Scripts\python.exe -m pip install -e . --no-deps
+```
 
 To verify the training and generation pipeline with the bundled smoke corpus:
 
@@ -71,6 +78,12 @@ Download either optional training corpus before using its configuration:
 ```powershell
 .\.venv\Scripts\python.exe scripts\download_resources.py shakespeare
 .\.venv\Scripts\python.exe scripts\download_resources.py tinystories
+```
+
+Run the complete smoke workflow with one command:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\demo_smoke.py
 ```
 
 Use `configs/cpu_quality.yaml` when the goal is a much lower training loss:
@@ -173,6 +186,29 @@ quality matters more than memorization.
 Smoke results are only a pipeline check. The bundled corpus is intentionally
 small, so coherent long-form generation requires a larger corpus and a longer
 training run.
+
+## Reproducibility Evidence
+
+The lightweight evidence package in `reports/` contains training curves derived
+from the actual TensorBoard scalar events and a machine-readable
+`run_summary.json` with checkpoint SHA-256 digests, metrics, configurations,
+environments, and recorded-point counts. Rebuild it from local run artifacts:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\build_report.py
+```
+
+The generation workspace deliberately separates two goals:
+
+- **High-quality TinyStories 28M** is the presentation backend for coherent
+  English stories.
+- **Custom TinyGPT** is the educational backend for training, checkpoint
+  inspection, sampling controls, and token-probability observations.
+
+At startup StoryForge verifies that the high-quality model has configuration,
+weights, and tokenizer files. If it is incomplete, the UI selects Custom
+TinyGPT when a local checkpoint exists and displays the exact model-download
+command instead of failing during generation.
 
 ## Engineering Standards
 

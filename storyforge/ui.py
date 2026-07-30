@@ -8,15 +8,23 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import gradio as gr
+import matplotlib.pyplot as plt
 import torch
+from matplotlib.figure import Figure
 
 from storyforge.config import DataConfig, ModelConfig, StoryForgeConfig, TrainConfig
 from storyforge.data import build_corpus_bundle, load_corpus
 from storyforge.generation import SamplingConfig, generate, load_generation_components
 from storyforge.model import TinyGPT
-from storyforge.quality_generation import generate_quality_story
+from storyforge.quality_generation import generate_quality_story, quality_model_is_ready
 from storyforge.runtime import resolve_device, seed_everything
-from storyforge.trainer import Trainer, create_dataloader, format_metrics
+from storyforge.trainer import (
+    StepMetrics,
+    Trainer,
+    create_dataloader,
+    format_metrics,
+    perplexity,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TINYSTORIES_CHECKPOINT = PROJECT_ROOT / "outputs" / "tinystories_gpu" / "best.pt"
@@ -259,6 +267,15 @@ gradio-app {
     background: #4ade80;
     box-shadow: 0 0 9px rgba(74, 222, 128, 0.75);
 }
+.model-ready.model-warning {
+    border-color: rgba(251, 191, 36, 0.2);
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.1);
+}
+.model-ready.model-warning::before {
+    background: #fbbf24;
+    box-shadow: 0 0 9px rgba(251, 191, 36, 0.55);
+}
 .compact-actions {
     align-items: end;
     gap: 10px !important;
@@ -450,6 +467,51 @@ def app_theme() -> gr.Theme:
     )
 
 
+def training_figure(history: list[StepMetrics]) -> Figure:
+    """Plot training and validation loss for a completed UI run."""
+
+    figure, axis = plt.subplots(figsize=(8, 3.6))
+    figure.patch.set_facecolor("#171a1f")
+    axis.set_facecolor("#171a1f")
+    steps = [metrics.step for metrics in history]
+    axis.plot(
+        steps,
+        [metrics.train_loss for metrics in history],
+        color="#f97316",
+        linewidth=1.8,
+        label="Training loss",
+    )
+    validation = [
+        (metrics.step, metrics.validation_loss)
+        for metrics in history
+        if metrics.validation_loss is not None
+    ]
+    if validation:
+        validation_steps, validation_values = zip(*validation, strict=True)
+        axis.plot(
+            validation_steps,
+            validation_values,
+            color="#2dd4bf",
+            marker="o",
+            markersize=3,
+            linewidth=1.8,
+            label="Validation loss",
+        )
+    axis.set_xlabel("Optimizer step", color="#d4d4d8")
+    axis.set_ylabel("Cross-entropy loss", color="#d4d4d8")
+    axis.tick_params(colors="#a1a1aa")
+    axis.grid(alpha=0.16, color="#ffffff")
+    for spine in axis.spines.values():
+        spine.set_color("#3f3f46")
+    legend = axis.legend()
+    legend.get_frame().set_facecolor("#20242b")
+    legend.get_frame().set_edgecolor("#3f3f46")
+    for text in legend.get_texts():
+        text.set_color("#f4f4f5")
+    figure.tight_layout()
+    return figure
+
+
 def train_from_ui(
     corpus_path: str | None,
     run_name: str,
@@ -463,7 +525,7 @@ def train_from_ui(
     max_steps: int,
     seed: int,
     device_name: str,
-) -> tuple[str, str]:
+) -> tuple[str, str, Figure, dict[str, float | int | None]]:
     """Train a model from an uploaded corpus and return logs and checkpoint path."""
 
     if not corpus_path:
@@ -542,7 +604,7 @@ def train_from_ui(
         )
     ]
     bundle.tokenizer.save(output_dir / "tokenizer.json")
-    trainer.train(
+    history = trainer.train(
         progress_callback=lambda metrics: log_lines.append(
             format_metrics(metrics)
             .replace("step=", "训练步数=")
@@ -557,7 +619,31 @@ def train_from_ui(
     if best_checkpoint_path.is_file():
         log_lines.append(f"最佳验证检查点：{best_checkpoint_path}")
     log_lines.append(f"训练完成：{checkpoint_path}")
-    return "\n".join(log_lines), str(checkpoint_path)
+    final_metrics = history[-1]
+    metrics_summary: dict[str, float | int | None] = {
+        "训练步数": final_metrics.step,
+        "参数量": model.num_parameters(),
+        "训练损失": round(final_metrics.train_loss, 6),
+        "训练困惑度": round(perplexity(final_metrics.train_loss), 4),
+        "验证损失": (
+            round(final_metrics.validation_loss, 6)
+            if final_metrics.validation_loss is not None
+            else None
+        ),
+        "验证困惑度": (
+            round(perplexity(final_metrics.validation_loss), 4)
+            if final_metrics.validation_loss is not None
+            else None
+        ),
+        "梯度范数": round(final_metrics.gradient_norm, 6),
+        "每秒词元数": round(final_metrics.tokens_per_second, 1),
+    }
+    return (
+        "\n".join(log_lines),
+        str(checkpoint_path),
+        training_figure(history),
+        metrics_summary,
+    )
 
 
 def generate_from_ui(
@@ -577,6 +663,11 @@ def generate_from_ui(
 
     device = resolve_device(device_name.lower())
     if backend_name == QUALITY_BACKEND:
+        if not quality_model_is_ready():
+            raise gr.Error(
+                "高质量 TinyStories 28M 模型尚未下载完整。请在项目目录运行："
+                r".\.venv\Scripts\python.exe scripts\download_resources.py model"
+            )
         story = generate_quality_story(
             prompt,
             target_chars=int(max_new_tokens),
@@ -674,16 +765,32 @@ def build_demo(default_checkpoint: str | Path | None = None) -> gr.Blocks:
     checkpoint_value = str(Path(default_checkpoint or DEFAULT_CHECKPOINT).resolve())
     if not Path(checkpoint_value).is_file():
         checkpoint_value = ""
+    quality_ready = quality_model_is_ready()
+    default_backend = QUALITY_BACKEND if quality_ready else CUSTOM_BACKEND
+    if quality_ready:
+        model_status_class = "model-ready"
+        model_status_text = "TinyStories 28M 高质量模型已就绪"
+    elif checkpoint_value:
+        model_status_class = "model-ready model-warning"
+        model_status_text = (
+            "自训练 TinyGPT 已就绪 · 高质量模型未下载："
+            "python scripts/download_resources.py model"
+        )
+    else:
+        model_status_class = "model-ready model-warning"
+        model_status_text = (
+            "模型资源尚未准备 · 请运行：python scripts/download_resources.py model"
+        )
 
     with gr.Blocks(title="StoryForge") as demo:
         gr.HTML(
-            """
+            f"""
             <header id="app-header">
                 <div class="brand-mark">
                     <div class="brand-symbol">SF</div>
                     <h1>StoryForge</h1>
                 </div>
-                <div class="model-ready">TinyStories 28M 高质量模型已就绪</div>
+                <div class="{model_status_class}">{model_status_text}</div>
             </header>
             """
         )
@@ -791,10 +898,15 @@ def build_demo(default_checkpoint: str | Path | None = None) -> gr.Blocks:
                             label="累积概率（Top-p）",
                         )
                         greedy = gr.Checkbox(value=False, label="固定选择最高概率词")
+                    gr.Markdown(
+                        "高质量模型用于成品故事展示；自训练 TinyGPT 用于观察训练、"
+                        "采样和词元概率。",
+                        elem_classes=["backend-help"],
+                    )
                     with gr.Row():
                         generation_backend = gr.Dropdown(
                             choices=[QUALITY_BACKEND, CUSTOM_BACKEND],
-                            value=QUALITY_BACKEND,
+                            value=default_backend,
                             label="生成模型",
                             scale=2,
                         )
@@ -856,6 +968,9 @@ def build_demo(default_checkpoint: str | Path | None = None) -> gr.Blocks:
                 train_button = gr.Button("开始训练", variant="primary")
                 training_log = gr.Textbox(label="训练日志", lines=14)
                 trained_checkpoint = gr.Textbox(label="最新模型检查点")
+                with gr.Row():
+                    training_curve = gr.Plot(label="损失曲线")
+                    training_metrics = gr.JSON(label="最终训练指标")
 
             with gr.Tab("模型信息"):
                 gr.Markdown("## 模型详情", elem_classes=["section-title"])
@@ -925,7 +1040,12 @@ def build_demo(default_checkpoint: str | Path | None = None) -> gr.Blocks:
                 train_seed,
                 train_device,
             ],
-            outputs=[training_log, trained_checkpoint],
+            outputs=[
+                training_log,
+                trained_checkpoint,
+                training_curve,
+                training_metrics,
+            ],
             api_name="train_from_ui",
         ).then(
             fn=lambda value: (value, value),

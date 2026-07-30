@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "source": "Local checkpoints and TensorBoard event files",
+  "runs": {
+    "TinyStories GPU": {
+      "checkpoint": "outputs/tinystories_gpu/best.pt",
+      "checkpoint_sha256": "74b792b768445b65fc7e2af7abcdc14f23a6beb6bc7b095eb28cc9160fce0946",
+      "step": 5000,
+      "metrics": {
+        "train_loss": 0.908694326877594,
+        "gradient_norm": 0.6999284625053406,
+        "tokens_per_second": 93941.93764285686,
+        "validation_loss": 0.8260645335540175
+      },
+      "environment": {
+        "python_version": "3.11.11",
+        "platform": "Windows-10-10.0.26200-SP0",
+        "torch_version": "2.11.0+cu130",
+        "cuda_available": true,
+        "cuda_version": "13.0",
+        "cuda_device_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "git_commit": null
+      },
+      "config": {
+        "data": {
+          "path": "data/tinystories_gpt4_valid.txt",
+          "seq_len": 256,
+          "validation_fraction": 0.05
+        },
+        "model": {
+          "hidden_size": 256,
+          "num_layers": 6,
+          "num_heads": 8,
+          "dropout": 0.1
+        },
+        "train": {
+          "batch_size": 16,
+          "learning_rate": 0.0003,
+          "max_steps": 5000,
+          "eval_interval": 250,
+          "eval_batches": 64,
+          "checkpoint_interval": 1000,
+          "grad_accum_steps": 1,
+          "max_grad_norm": 1.0,
+          "seed": 42,
+          "device": "cuda",
+          "output_dir": "outputs/tinystories_gpu"
+        },
+        "source_path": "configs/tinystories_gpu.yaml",
+        "project_root": "."
+      },
+      "recorded_points": {
+        "train_loss": 5000,
+        "validation_loss": 20
+      }
+    },
+    "Tiny Shakespeare CPU": {
+      "checkpoint": "outputs/tiny_shakespeare_cpu/best.pt",
+      "checkpoint_sha256": "e6e0e35f0863278fb7426ba77e6eea3fa773c126a61f4f472431a3a462780572",
+      "step": 2400,
+      "metrics": {
+        "train_loss": 1.822083830833435,
+        "gradient_norm": 0.9672835469245911,
+        "tokens_per_second": 18398.470627069975,
+        "validation_loss": 1.828934159129858
+      },
+      "environment": {
+        "python_version": "3.11.11",
+        "platform": "Windows-10-10.0.26200-SP0",
+        "torch_version": "2.13.0+cpu",
+        "cuda_available": false,
+        "cuda_version": null,
+        "git_commit": null
+      },
+      "config": {
+        "data": {
+          "path": "data/tiny_shakespeare.txt",
+          "seq_len": 128,
+          "validation_fraction": 0.1
+        },
+        "model": {
+          "hidden_size": 128,
+          "num_layers": 4,
+          "num_heads": 4,
+          "dropout": 0.1
+        },
+        "train": {
+          "batch_size": 16,
+          "learning_rate": 0.0005,
+          "max_steps": 2400,
+          "eval_interval": 100,
+          "eval_batches": 32,
+          "checkpoint_interval": 300,
+          "grad_accum_steps": 1,
+          "max_grad_norm": 1.0,
+          "seed": 42,
+          "device": "cpu",
+          "output_dir": "outputs/tiny_shakespeare_cpu"
+        },
+        "source_path": "configs/tiny_shakespeare_cpu.yaml",
+        "project_root": "."
+      },
+      "recorded_points": {
+        "train_loss": 2400,
+        "validation_loss": 24
+      }
+    }
+  }
+}
