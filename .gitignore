@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+build/
+dist/
+*.egg-info/
+outputs/
+runs/
+*.log
+
+# Downloaded corpora. Keep the provenance notes in version control.
+data/tinystories_gpt4_valid.txt
+data/tiny_shakespeare.txt
+
+# Downloaded model artifacts. Keep only the provenance note.
+models/*
+!models/tinystories-28m/
+models/tinystories-28m/*
+!models/tinystories-28m/SOURCE.md

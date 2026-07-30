@@ -1,0 +1,23 @@
+data:
+  path: data/tiny_shakespeare.txt
+  seq_len: 128
+  validation_fraction: 0.1
+
+model:
+  hidden_size: 128
+  num_layers: 4
+  num_heads: 4
+  dropout: 0.1
+
+train:
+  batch_size: 16
+  learning_rate: 0.0005
+  max_steps: 2400
+  eval_interval: 100
+  eval_batches: 32
+  checkpoint_interval: 300
+  grad_accum_steps: 1
+  max_grad_norm: 1.0
+  seed: 42
+  device: cpu
+  output_dir: outputs/tiny_shakespeare_cpu
