@@ -80,11 +80,18 @@ Download either optional training corpus before using its configuration:
 .\.venv\Scripts\python.exe scripts\download_resources.py tinystories
 ```
 
+The model downloader inspects the official repository and prefers safetensors
+weights when available. TinyStories-28M currently publishes only
+`pytorch_model.bin`, so the downloader uses that documented fallback.
+
 Run the complete smoke workflow with one command:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\demo_smoke.py
 ```
+
+The demo writes only to `outputs/demo_smoke/`, leaving the standard
+`outputs/cpu_smoke/` run untouched.
 
 Use `configs/cpu_quality.yaml` when the goal is a much lower training loss:
 

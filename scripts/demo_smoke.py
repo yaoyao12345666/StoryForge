@@ -10,7 +10,7 @@ from pathlib import Path
 import torch
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-CHECKPOINT = PROJECT_ROOT / "outputs" / "cpu_smoke" / "latest.pt"
+CHECKPOINT = PROJECT_ROOT / "outputs" / "demo_smoke" / "latest.pt"
 
 
 def run(command: list[str], *, capture: bool = False) -> subprocess.CompletedProcess[str]:
@@ -31,7 +31,7 @@ def main() -> None:
             python,
             "scripts/train.py",
             "--config",
-            "configs/cpu_smoke.yaml",
+            "configs/demo_smoke.yaml",
             "--log-interval",
             "10",
         ]

@@ -11,3 +11,7 @@
 StoryForge uses this model as the default high-quality generation backend.
 The locally trained character-level TinyGPT checkpoints remain available as
 an alternative backend for training experiments and inspection.
+
+At retrieval time the official repository did not publish safetensors weights.
+The resource downloader therefore uses the upstream `pytorch_model.bin`
+fallback after checking the repository file list.

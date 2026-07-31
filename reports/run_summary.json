@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "source": "Local checkpoints and TensorBoard event files",
+  "report_git_commit": "0dc635c56056ee0278d8156a02842ec819532a27",
   "runs": {
     "TinyStories GPU": {
       "checkpoint": "outputs/tinystories_gpu/best.pt",
@@ -18,8 +19,11 @@
         "torch_version": "2.11.0+cu130",
         "cuda_available": true,
         "cuda_version": "13.0",
-        "cuda_device_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
-        "git_commit": null
+        "cuda_device_name": "NVIDIA GeForce RTX 5070 Laptop GPU"
+      },
+      "provenance": {
+        "checkpoint_git_commit": null,
+        "checkpoint_predates_repository_history": true
       },
       "config": {
         "data": {
@@ -69,8 +73,11 @@
         "platform": "Windows-10-10.0.26200-SP0",
         "torch_version": "2.13.0+cpu",
         "cuda_available": false,
-        "cuda_version": null,
-        "git_commit": null
+        "cuda_version": null
+      },
+      "provenance": {
+        "checkpoint_git_commit": null,
+        "checkpoint_predates_repository_history": true
       },
       "config": {
         "data": {

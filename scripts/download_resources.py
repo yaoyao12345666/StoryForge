@@ -6,7 +6,7 @@ import argparse
 import hashlib
 from pathlib import Path
 
-from huggingface_hub import hf_hub_download, snapshot_download
+from huggingface_hub import hf_hub_download, list_repo_files, snapshot_download
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = ("model", "tinystories", "shakespeare")
@@ -37,23 +37,37 @@ def verify_sha256(path: Path, expected: str) -> None:
         raise RuntimeError(f"Checksum mismatch for {path}: expected {expected}, got {actual}")
 
 
+def preferred_weight_patterns(repo_files: list[str]) -> tuple[list[str], str]:
+    """Prefer safetensors weights when the upstream repository provides them."""
+
+    if any(name.endswith(".safetensors") for name in repo_files):
+        return ["*.safetensors", "model.safetensors.index.json"], "safetensors"
+    return [
+        "pytorch_model.bin",
+        "pytorch_model-*.bin",
+        "pytorch_model.bin.index.json",
+    ], "PyTorch binary fallback"
+
+
 def download_model() -> None:
+    repo_id = "roneneldan/TinyStories-28M"
     destination = PROJECT_ROOT / "models" / "tinystories-28m"
+    weight_patterns, weight_format = preferred_weight_patterns(list_repo_files(repo_id))
     snapshot_download(
-        repo_id="roneneldan/TinyStories-28M",
+        repo_id=repo_id,
         local_dir=destination,
         allow_patterns=[
             "config.json",
             "generation_config.json",
             "merges.txt",
-            "pytorch_model.bin",
             "special_tokens_map.json",
             "tokenizer_config.json",
             "tokenizer.json",
             "vocab.json",
+            *weight_patterns,
         ],
     )
-    print(f"Model ready: {destination}")
+    print(f"Model ready ({weight_format}): {destination}")
 
 
 def download_tinystories() -> None:

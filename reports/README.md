@@ -9,7 +9,10 @@ files remain outside version control.
 - `training_curves.png` plots training and validation loss from TensorBoard
   scalar events for the verified TinyStories GPU and Tiny Shakespeare CPU runs.
 - `run_summary.json` records checkpoint digests, final metrics, configurations,
-  environments, and the number of TensorBoard points used by each curve.
+  environments, the repository commit used to build the report, and the number
+  of TensorBoard points used by each curve. The original long runs predate the
+  repository's first commit, so their checkpoint commit is explicitly recorded
+  as unavailable rather than inferred.
 
 ![Verified training curves](training_curves.png)
 
@@ -27,6 +30,7 @@ To execute a fresh end-to-end pipeline check:
 .\.venv\Scripts\python.exe scripts\demo_smoke.py
 ```
 
-The smoke demo trains a small model, saves a checkpoint, generates deterministic
-text, and prints checkpoint metadata. It is a pipeline demonstration rather
-than a language-quality benchmark.
+The smoke demo trains a small model, saves a checkpoint under
+`outputs/demo_smoke/`, generates deterministic text, and prints checkpoint
+metadata. It never overwrites the standard `outputs/cpu_smoke/` evidence. It is
+a pipeline demonstration rather than a language-quality benchmark.

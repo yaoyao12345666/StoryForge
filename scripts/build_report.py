@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,17 @@ RUNS = {
     "TinyStories GPU": PROJECT_ROOT / "outputs" / "tinystories_gpu",
     "Tiny Shakespeare CPU": PROJECT_ROOT / "outputs" / "tiny_shakespeare_cpu",
 }
+
+
+def current_git_commit() -> str:
+    result = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=PROJECT_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip()
 
 
 def sha256(path: Path) -> str:
@@ -58,6 +70,8 @@ def summarize_run(name: str, output_dir: Path) -> tuple[dict[str, Any], dict[str
     if not checkpoint_path.is_file():
         raise FileNotFoundError(f"Missing checkpoint for {name}: {checkpoint_path}")
     payload = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+    environment = dict(payload.get("environment", {}))
+    checkpoint_git_commit = environment.pop("git_commit", None)
     series = {
         "train_loss": scalar_series(output_dir / "tensorboard", "train/loss"),
         "validation_loss": scalar_series(output_dir / "tensorboard", "validation/loss"),
@@ -67,7 +81,11 @@ def summarize_run(name: str, output_dir: Path) -> tuple[dict[str, Any], dict[str
         "checkpoint_sha256": sha256(checkpoint_path),
         "step": int(payload["step"]),
         "metrics": payload.get("metrics", {}),
-        "environment": payload.get("environment", {}),
+        "environment": environment,
+        "provenance": {
+            "checkpoint_git_commit": checkpoint_git_commit,
+            "checkpoint_predates_repository_history": checkpoint_git_commit is None,
+        },
         "config": portable_paths(payload.get("config", {})),
         "recorded_points": {key: len(values) for key, values in series.items()},
     }
@@ -109,6 +127,7 @@ def main() -> None:
             {
                 "schema_version": 1,
                 "source": "Local checkpoints and TensorBoard event files",
+                "report_git_commit": current_git_commit(),
                 "runs": summaries,
             },
             indent=2,

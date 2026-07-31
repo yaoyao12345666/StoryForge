@@ -7,10 +7,11 @@ from pathlib import Path
 from typing import Any
 
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 QUALITY_MODEL_PATH = PROJECT_ROOT / "models" / "tinystories-28m"
+MIN_WEIGHT_BYTES = 1024 * 1024
 SENTENCE_ENDINGS = frozenset(".!?")
 CLOSING_QUOTES = frozenset("\"'")
 
@@ -19,13 +20,35 @@ def quality_model_is_ready(model_path: str | Path | None = None) -> bool:
     """Return whether the local model has configuration, weights, and tokenizer files."""
 
     path = Path(model_path) if model_path is not None else QUALITY_MODEL_PATH
+    config_path = path / "config.json"
+    weight_paths = [path / "model.safetensors", path / "pytorch_model.bin"]
     has_weights = any(
-        (path / name).is_file() for name in ("model.safetensors", "pytorch_model.bin")
+        weight_path.is_file() and weight_path.stat().st_size >= MIN_WEIGHT_BYTES
+        for weight_path in weight_paths
     )
-    has_tokenizer = (path / "tokenizer.json").is_file() or (
-        (path / "vocab.json").is_file() and (path / "merges.txt").is_file()
+    has_tokenizer_files = (
+        (path / "tokenizer.json").is_file()
+        and (path / "tokenizer.json").stat().st_size > 0
+    ) or (
+        (path / "vocab.json").is_file()
+        and (path / "vocab.json").stat().st_size > 0
+        and (path / "merges.txt").is_file()
+        and (path / "merges.txt").stat().st_size > 0
     )
-    return (path / "config.json").is_file() and has_weights and has_tokenizer
+    if (
+        not config_path.is_file()
+        or config_path.stat().st_size == 0
+        or not has_weights
+        or not has_tokenizer_files
+    ):
+        return False
+
+    try:
+        AutoConfig.from_pretrained(path, local_files_only=True)
+        AutoTokenizer.from_pretrained(path, local_files_only=True)
+    except (KeyError, OSError, TypeError, ValueError):
+        return False
+    return True
 
 
 def trim_to_complete_sentence(text: str, prompt: str, target_chars: int) -> str:

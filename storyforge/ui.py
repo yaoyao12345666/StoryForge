@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
 
 import gradio as gr
@@ -454,6 +455,28 @@ def _safe_run_name(value: str) -> str:
     return normalized or "ui_run"
 
 
+def _create_ui_run_dir(
+    run_name: str,
+    *,
+    root: Path | None = None,
+    timestamp: str | None = None,
+) -> Path:
+    """Reserve a unique output directory so repeated UI runs never mix artifacts."""
+
+    parent = root or PROJECT_ROOT / "outputs" / "ui_runs"
+    suffix = timestamp or datetime.now().strftime("%Y%m%d_%H%M%S")
+    base_name = f"{_safe_run_name(run_name)}_{suffix}"
+    candidate = parent / base_name
+    counter = 2
+    while True:
+        try:
+            candidate.mkdir(parents=True, exist_ok=False)
+            return candidate
+        except FileExistsError:
+            candidate = parent / f"{base_name}_{counter}"
+            counter += 1
+
+
 def app_theme() -> gr.Theme:
     """Return the StoryForge Gradio theme."""
 
@@ -531,7 +554,7 @@ def train_from_ui(
     if not corpus_path:
         raise gr.Error("请先选择一个 UTF-8 编码的文本语料库。")
     corpus_file = Path(corpus_path).resolve()
-    output_dir = PROJECT_ROOT / "outputs" / "ui_runs" / _safe_run_name(run_name)
+    output_dir = _create_ui_run_dir(run_name)
     config = StoryForgeConfig(
         data=DataConfig(
             path=corpus_file,
@@ -808,11 +831,11 @@ def build_demo(default_checkpoint: str | Path | None = None) -> gr.Blocks:
                         )
                         max_new_tokens = gr.Radio(
                             choices=[
-                                ("短篇", 280),
-                                ("中篇", 520),
-                                ("长篇", 900),
+                                ("短篇", "280"),
+                                ("中篇", "520"),
+                                ("长篇", "900"),
                             ],
-                            value=250,
+                            value="280",
                             label="故事长度",
                             elem_id="length-selector",
                         )
@@ -900,7 +923,7 @@ def build_demo(default_checkpoint: str | Path | None = None) -> gr.Blocks:
                         greedy = gr.Checkbox(value=False, label="固定选择最高概率词")
                     gr.Markdown(
                         "高质量模型用于成品故事展示；自训练 TinyGPT 用于观察训练、"
-                        "采样和词元概率。",
+                        "采样和词元概率。候选词元分析仅适用于自训练 TinyGPT。",
                         elem_classes=["backend-help"],
                     )
                     with gr.Row():
@@ -921,7 +944,7 @@ def build_demo(default_checkpoint: str | Path | None = None) -> gr.Blocks:
                             label="运行设备",
                             scale=1,
                         )
-                    candidates = gr.JSON(label="当前词元候选")
+                    candidates = gr.JSON(label="当前词元候选（仅自训练 TinyGPT）")
 
             with gr.Tab("训练模型"):
                 gr.Markdown("## 训练自定义模型", elem_classes=["section-title"])
