@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "source": "Local checkpoints and TensorBoard event files",
-  "report_git_commit": "0dc635c56056ee0278d8156a02842ec819532a27",
+  "report_git_commit": "11c8114bdb49bd1857a612e34c3562576f02e3a6",
   "runs": {
     "TinyStories GPU": {
       "checkpoint": "outputs/tinystories_gpu/best.pt",
