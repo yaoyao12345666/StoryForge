@@ -31,3 +31,6 @@ jobs:
 
       - name: Test
         run: pytest -q -p no:cacheprovider
+
+      - name: End-to-end smoke workflow
+        run: python scripts/demo_smoke.py

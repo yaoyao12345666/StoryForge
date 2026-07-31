@@ -3,6 +3,7 @@ from storyforge.quality_generation import (
     MIN_WEIGHT_BYTES,
     quality_model_is_ready,
     trim_to_complete_sentence,
+    verify_quality_model_loadable,
 )
 from storyforge.ui import CUSTOM_BACKEND, _create_ui_run_dir, build_demo
 
@@ -56,6 +57,47 @@ def test_quality_model_readiness_loads_config_and_tokenizer(tmp_path, monkeypatc
     )
 
     assert quality_model_is_ready(tmp_path)
+
+
+def test_quality_model_readiness_accepts_sharded_weights(tmp_path, monkeypatch) -> None:
+    (tmp_path / "config.json").write_text('{"model_type": "gpt_neo"}', encoding="utf-8")
+    shard_size = MIN_WEIGHT_BYTES // 2
+    (tmp_path / "model-00001-of-00002.safetensors").write_bytes(b"a" * shard_size)
+    (tmp_path / "model-00002-of-00002.safetensors").write_bytes(b"b" * shard_size)
+    (tmp_path / "tokenizer.json").write_text('{"version": "1.0"}', encoding="utf-8")
+    monkeypatch.setattr(
+        "storyforge.quality_generation.AutoConfig.from_pretrained",
+        lambda *_args, **_kwargs: object(),
+    )
+    monkeypatch.setattr(
+        "storyforge.quality_generation.AutoTokenizer.from_pretrained",
+        lambda *_args, **_kwargs: object(),
+    )
+
+    assert quality_model_is_ready(tmp_path)
+
+
+def test_download_verification_deserializes_weights(tmp_path, monkeypatch) -> None:
+    (tmp_path / "config.json").write_text('{"model_type": "gpt_neo"}', encoding="utf-8")
+    (tmp_path / "pytorch_model.bin").write_bytes(b"w" * MIN_WEIGHT_BYTES)
+    (tmp_path / "tokenizer.json").write_text('{"version": "1.0"}', encoding="utf-8")
+    monkeypatch.setattr(
+        "storyforge.quality_generation.AutoConfig.from_pretrained",
+        lambda *_args, **_kwargs: object(),
+    )
+    monkeypatch.setattr(
+        "storyforge.quality_generation.AutoTokenizer.from_pretrained",
+        lambda *_args, **_kwargs: object(),
+    )
+    loaded_paths = []
+    monkeypatch.setattr(
+        "storyforge.quality_generation.AutoModelForCausalLM.from_pretrained",
+        lambda path, **_kwargs: loaded_paths.append(path) or object(),
+    )
+
+    verify_quality_model_loadable(tmp_path)
+
+    assert loaded_paths == [tmp_path]
 
 
 def test_ui_run_directory_is_unique_for_repeated_names(tmp_path) -> None:

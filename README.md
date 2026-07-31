@@ -82,7 +82,9 @@ Download either optional training corpus before using its configuration:
 
 The model downloader inspects the official repository and prefers safetensors
 weights when available. TinyStories-28M currently publishes only
-`pytorch_model.bin`, so the downloader uses that documented fallback.
+`pytorch_model.bin`, so the downloader uses that documented fallback. After
+download, StoryForge loads the model once on CPU to verify that its
+configuration, tokenizer, and serialized weights are all usable.
 
 Run the complete smoke workflow with one command:
 

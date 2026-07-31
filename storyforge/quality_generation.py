@@ -21,10 +21,13 @@ def quality_model_is_ready(model_path: str | Path | None = None) -> bool:
 
     path = Path(model_path) if model_path is not None else QUALITY_MODEL_PATH
     config_path = path / "config.json"
-    weight_paths = [path / "model.safetensors", path / "pytorch_model.bin"]
-    has_weights = any(
-        weight_path.is_file() and weight_path.stat().st_size >= MIN_WEIGHT_BYTES
-        for weight_path in weight_paths
+    weight_paths = [
+        *path.glob("*.safetensors"),
+        *path.glob("pytorch_model*.bin"),
+    ]
+    has_weights = (
+        sum(weight_path.stat().st_size for weight_path in weight_paths)
+        >= MIN_WEIGHT_BYTES
     )
     has_tokenizer_files = (
         (path / "tokenizer.json").is_file()
@@ -49,6 +52,20 @@ def quality_model_is_ready(model_path: str | Path | None = None) -> bool:
     except (KeyError, OSError, TypeError, ValueError):
         return False
     return True
+
+
+def verify_quality_model_loadable(model_path: str | Path | None = None) -> None:
+    """Load a downloaded model on CPU once to validate its serialized weights."""
+
+    path = Path(model_path) if model_path is not None else QUALITY_MODEL_PATH
+    if not quality_model_is_ready(path):
+        raise RuntimeError(f"Model metadata or weight files are incomplete: {path}")
+    model = AutoModelForCausalLM.from_pretrained(
+        path,
+        local_files_only=True,
+        dtype=torch.float32,
+    )
+    del model
 
 
 def trim_to_complete_sentence(text: str, prompt: str, target_chars: int) -> str:

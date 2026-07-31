@@ -8,6 +8,8 @@ from pathlib import Path
 
 from huggingface_hub import hf_hub_download, list_repo_files, snapshot_download
 
+from storyforge.quality_generation import verify_quality_model_loadable
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = ("model", "tinystories", "shakespeare")
 TINYSTORIES_SHA256 = "6874bae9a4c1a4e7edcf0e53b86c17817e9cf881fc75ff2368da457b80c0585d"
@@ -67,6 +69,7 @@ def download_model() -> None:
             *weight_patterns,
         ],
     )
+    verify_quality_model_loadable(destination)
     print(f"Model ready ({weight_format}): {destination}")
 
 
